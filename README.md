@@ -1,37 +1,142 @@
 # ClientSpace
 
-ClientSpace - Project and Client Management System
+### A shared workspace for clients, projects, and teams.
 
-## Subscription plans and Khalti sandbox setup
+ClientSpace helps organizations bring client relationships, project work, team access, and subscription billing together in one place. Managers, staff, and clients get role-appropriate access to the workspaces and projects they belong to.
 
-Workspace subscriptions are managed from **Settings > Billing & Plan**. The Starter plan allows 3 clients, 1 team seat, and 5 payment requests per calendar month; Pro is NPR 999/month and Business is NPR 2,499/month. Pro and Business activate only after the server verifies the Khalti transaction with its lookup API. Subscriptions are currently 30 days and renew manually.
+**Organization workspaces · Project tracking · Team collaboration · Subscription plans**
 
-To test checkout without real money:
+---
 
-1. Register a sandbox merchant at [Khalti’s test portal](https://test-admin.khalti.com/#/join/merchant) and copy its `live_secret_key`.
-2. Set `KHALTI_ENV=sandbox` and `KHALTI_SECRET_KEY=<your sandbox key>` in the local `.env` file. Never commit the key or paste it into chat.
-3. Run `python manage.py migrate` to apply the subscription and gateway-provider migrations.
-4. Set `SITE_URL=http://127.0.0.1:8000`, run `python manage.py runserver 127.0.0.1:8000`, and keep the server running until Khalti returns to the app.
-5. Open **Settings > Billing & Plan** and choose a plan.
-6. Use a sandbox Khalti ID (`9800000000`–`9800000005`), MPIN `1111`, and OTP `987654`, as listed in the [official Khalti ePayment docs](https://docs.khalti.com/khalti-epayment/).
-7. This project is sandbox-only; live payments are disabled. Existing eSewa callbacks remain supported for previously initiated UAT payments.
+## What you can do
 
-Only the status returned by Khalti’s server-side lookup API as `Completed` activates a plan. Production checkout requires a separate implementation and merchant credentials.
+- **Organize work by workspace** — manage an organization profile, membership, and branding.
+- **Keep client work together** — connect clients to their organization and relevant projects.
+- **Track projects** — create projects, assign team members, and follow progress and activity.
+- **Collaborate with the right people** — give managers, staff, and clients access based on their organization membership.
+- **Manage plans and payment requests** — view plan limits and subscription status from **Settings → Billing & Plan**.
+- **Stay informed** — use notifications and the help center to find updates and guidance.
 
-# Team Members
+## Roles
 
-1. Amit Mahato
+| Role | Typical access |
+| --- | --- |
+| **Manager** | Manage the organization, projects, clients, team, and billing. |
+| **Staff** | Work on assigned projects and organization tasks. |
+| **Client** | View relevant projects and client-facing information. |
 
-2. Aashish Rai
+Organization membership determines access to organization-scoped resources. Django administrator access is managed separately.
 
-3. Anmol Ojha
+## Plans
 
-4. Sushant Pahari
+| Plan | Price | Clients | Team seats | Payment requests |
+| --- | ---: | ---: | ---: | ---: |
+| **Starter** | Free | 3 | 1 | 5/month |
+| **Pro** | NPR 999/month | Unlimited | Up to 5 | Unlimited |
+| **Business** | NPR 2,499/month | Unlimited | Up to 20 | Unlimited |
 
-5. Rajan Rai
+Pro includes custom organization branding and priority support. Business includes a white-label client portal and dedicated support. Plan limits and feature access are enforced by the application.
 
-6. Paru Hang Limbu
+## Get started
 
-7. Pusparaj Katuwal
+### Requirements
 
-8. Amardip Sah
+- Python 3
+- Git
+- pip
+
+### Install and run
+
+```bash
+git clone https://github.com/amitmahato98/ClientSpace.git
+cd ClientSpace
+python -m venv .venv
+```
+
+Activate the virtual environment:
+
+```powershell
+# Windows PowerShell
+.venv\Scripts\Activate.ps1
+```
+
+```bash
+# macOS / Linux
+source .venv/bin/activate
+```
+
+Install dependencies, create your local environment file, and initialize the database:
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+```powershell
+# Windows PowerShell
+Copy-Item .env.example .env
+```
+
+```bash
+# macOS / Linux
+cp .env.example .env
+```
+
+Edit `.env` and set a unique `SECRET_KEY`. Add email or payment credentials only if you plan to use those integrations. Then run:
+
+```bash
+python manage.py migrate
+python manage.py createsuperuser
+python manage.py runserver
+```
+
+Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/).
+
+## Payment integrations
+
+> [!IMPORTANT]
+> Payment checkout is for **Khalti sandbox** and **eSewa UAT** only. Live payment processing is not enabled. Never put real or sandbox credentials in source control.
+
+To try Khalti checkout:
+
+1. Register a sandbox merchant in the [Khalti Test Portal](https://test-admin.khalti.com/#/join/merchant) and obtain its sandbox merchant key.
+2. Set `KHALTI_ENV=sandbox`, `KHALTI_SECRET_KEY` to your sandbox key, and `SITE_URL=http://127.0.0.1:8000` in `.env`.
+3. Start the server and open **Settings → Billing & Plan**.
+4. Choose a paid plan and complete the sandbox checkout. Khalti test credentials are listed in the [official ePayment documentation](https://docs.khalti.com/khalti-epayment/).
+
+ClientSpace verifies the transaction with Khalti's server-side lookup API before activating a plan; only a `Completed` transaction is accepted. Subscriptions last 30 days and renewals are manual. eSewa UAT support is also configured for testing and does not collect real payments.
+
+See `.env.example` for the available settings. Keep your local `.env` file private.
+
+## Development
+
+Run the Django checks and test suite:
+
+```bash
+python manage.py check
+python manage.py test
+```
+
+Check that model changes have migrations:
+
+```bash
+python manage.py makemigrations --check --dry-run
+```
+
+## Built with
+
+- **Backend:** Python, Django
+- **Frontend:** Django Templates, HTML, CSS, JavaScript, Tailwind CSS
+- **Database:** SQLite
+- **Payments:** Khalti sandbox and eSewa UAT
+
+## Project team
+
+Amit Mahato · Aashish Rai · Anmol Ojha · Sushant Pahari · Rajan Rai · Paru Hang Limbu · Pusparaj Katuwal · Amardip Sah
+
+## Future directions
+
+Production payment processing, automated renewals, richer project analytics, improved communication workflows, and additional organization customization are possible areas for future development.
+
+---
+
+**ClientSpace — bringing clients, teams, projects, and business workflows together.**
