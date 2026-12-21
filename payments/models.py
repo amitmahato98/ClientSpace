@@ -337,3 +337,78 @@ class PaymentTransaction(models.Model):
             self.Status.FAILED:    "fa-times-circle",
             self.Status.REFUNDED:  "fa-undo",
         }.get(self.status, "fa-circle")
+
+
+class OrganizationSubscription(models.Model):
+    class Plan(models.TextChoices):
+        STARTER = "STARTER", "Starter"
+        PRO = "PRO", "Pro"
+        BUSINESS = "BUSINESS", "Business"
+
+    organization = models.OneToOneField(
+        "accounts.Organization",
+        on_delete=models.CASCADE,
+        related_name="subscription",
+    )
+    plan = models.CharField(
+        max_length=20,
+        choices=Plan.choices,
+        default=Plan.STARTER,
+    )
+    expires_at = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.organization.name} — {self.get_plan_display()}"
+
+
+class PlanPayment(models.Model):
+    class Plan(models.TextChoices):
+        PRO = "PRO", "Pro"
+        BUSINESS = "BUSINESS", "Business"
+
+    class Gateway(models.TextChoices):
+        ESEWA = "ESEWA", "eSewa"
+        KHALTI = "KHALTI", "Khalti"
+
+    class Status(models.TextChoices):
+        INITIATED = "INITIATED", "Initiated"
+        SUCCESS = "SUCCESS", "Success"
+        FAILED = "FAILED", "Failed"
+
+    organization = models.ForeignKey(
+        "accounts.Organization",
+        on_delete=models.CASCADE,
+        related_name="plan_payments",
+    )
+    initiated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="plan_payments",
+    )
+    plan = models.CharField(max_length=20, choices=Plan.choices)
+    gateway = models.CharField(
+        max_length=20,
+        choices=Gateway.choices,
+        default=Gateway.ESEWA,
+    )
+    amount = models.DecimalField(max_digits=8, decimal_places=2)
+    purchase_order_id = models.CharField(max_length=80, unique=True)
+    gateway_payment_id = models.CharField(max_length=100, unique=True, null=True, blank=True)
+    gateway_transaction_id = models.CharField(max_length=100, blank=True, default="")
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.INITIATED,
+    )
+    failure_reason = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    paid_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.purchase_order_id} — {self.plan} — NPR {self.amount}"

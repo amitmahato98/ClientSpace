@@ -19,6 +19,9 @@ PUBLIC_URL_PATTERNS = [
     r"^/admin/",
     r"^/static/",
     r"^/media/",
+    # Wallets redirect the customer back here; each callback is verified with
+    # the gateway before a subscription is activated.
+    r"^/payments/plans/return/$",
     r"^/favicon\.ico$",
 ]
 

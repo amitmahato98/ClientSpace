@@ -27,7 +27,12 @@ SECRET_KEY = os.getenv("SECRET_KEY")
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv("Debug", os.getenv("DEBUG", "False")) == "True"
 
-ALLOWED_HOSTS = ["127.0.0.1", "localhost"]
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.getenv("ALLOWED_HOSTS", "127.0.0.1,localhost").split(",")
+    if host.strip()
+]
+SITE_URL = os.getenv("SITE_URL", "").strip().rstrip("/")
 
 
 # Application definition
@@ -89,6 +94,7 @@ TEMPLATES = [
                 # into every template so monetary values can be formatted
                 # consistently without hard-coding the currency code.
                 'accounts.context_processors.workspace_currency',
+                'payments.context_processors.client_portal_branding',
             ],
         },
     },
@@ -166,6 +172,16 @@ EMAIL_USE_TLS = True
 EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", os.getenv("EMAIL_HOST_USER", ""))
+
+# eSewa ePay v2. Keep the shared UAT or merchant secret in the environment,
+# never in source control or rendered templates.
+ESEWA_SECRET_KEY = os.getenv("ESEWA_SECRET_KEY", "").strip()
+ESEWA_PRODUCT_CODE = os.getenv("ESEWA_PRODUCT_CODE", "EPAYTEST").strip()
+ESEWA_ENV = os.getenv("ESEWA_ENV", "uat").strip().lower()
+
+# Khalti ePayment sandbox. Production checkout is intentionally disabled.
+KHALTI_SECRET_KEY = os.getenv("KHALTI_SECRET_KEY", "").strip()
+KHALTI_ENV = os.getenv("KHALTI_ENV", "sandbox").strip().lower()
 
 
 LOGIN_URL = "/login/"

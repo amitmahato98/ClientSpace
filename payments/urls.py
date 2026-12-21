@@ -4,6 +4,12 @@ from payments import views
 app_name = "payments"
 
 urlpatterns = [
+    # Organization subscriptions are separate from client project payments.
+    path("upgrade/", views.upgrade, name="upgrade"),
+    path("plans/checkout/<str:plan_key>/", views.start_plan_checkout, name="start_plan_checkout"),
+    path("plans/khalti/checkout/<str:plan_key>/", views.start_khalti_plan_checkout, name="start_khalti_plan_checkout"),
+    path("plans/return/", views.plan_payment_return, name="plan_payment_return"),
+
     # ── Manager: overview of all payment requests across org ─────────────────
     path("", views.payment_view, name="payment_view"),
 

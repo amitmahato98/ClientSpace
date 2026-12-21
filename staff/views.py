@@ -12,6 +12,7 @@ from django.core.signing import (
 )
 from django.contrib import messages
 from django.urls import reverse
+from django.db import transaction
 
 from .forms import Add_staffForm, StaffSetupForm, StaffAssignmentForm
 from .models import Staff,StaffAssignment
@@ -174,6 +175,7 @@ def staff(request):
 
 @login_required
 def add_staff(request):
+    from payments import plans
 
     membership = OrganizationMembership.objects.filter(
         user=request.user,
@@ -184,6 +186,8 @@ def add_staff(request):
         return redirect("dashboard")
 
     organization = membership.organization
+    if plans.limit_reached(organization, "seats"):
+        return redirect(f"{reverse('payments:upgrade')}?feature=seats")
 
     if request.method == "POST":
 
@@ -199,7 +203,11 @@ def add_staff(request):
             staff_member.project = None
             staff_member.status = "Available"
 
-            staff_member.save()
+            with transaction.atomic():
+                Organization.objects.select_for_update().get(pk=organization.pk)
+                if plans.limit_reached(organization, "seats"):
+                    return redirect(f"{reverse('payments:upgrade')}?feature=seats")
+                staff_member.save()
 
             token = signer.sign(
                 str(staff_member.pk)

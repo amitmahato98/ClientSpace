@@ -1,6 +1,41 @@
 from django.contrib import admin
 
-from .models import PaymentRequest, PaymentTransaction
+from .models import OrganizationSubscription, PaymentRequest, PaymentTransaction, PlanPayment
+
+
+@admin.register(OrganizationSubscription)
+class OrganizationSubscriptionAdmin(admin.ModelAdmin):
+    list_display = ("organization", "plan", "expires_at", "updated_at")
+    list_filter = ("plan",)
+    search_fields = ("organization__name",)
+    readonly_fields = ("organization", "plan", "expires_at", "updated_at")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(PlanPayment)
+class PlanPaymentAdmin(admin.ModelAdmin):
+    list_display = (
+        "purchase_order_id", "organization", "plan", "gateway", "amount", "status",
+        "gateway_payment_id", "gateway_transaction_id", "created_at", "paid_at",
+    )
+    list_filter = ("gateway", "plan", "status", "created_at")
+    search_fields = ("purchase_order_id", "gateway_payment_id", "organization__name")
+    readonly_fields = (
+        "organization", "initiated_by", "plan", "gateway", "amount", "purchase_order_id",
+        "gateway_payment_id", "gateway_transaction_id", "status", "failure_reason",
+        "created_at", "updated_at", "paid_at",
+    )
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(PaymentRequest)

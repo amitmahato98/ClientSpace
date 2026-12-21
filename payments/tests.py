@@ -1031,3 +1031,511 @@ class Phase4EmailTransactionTests(TransactionTestCase):
                 "due_date": "",
             })
             mock_mail.assert_not_called()
+
+# ============================================================
+# eSewa UAT Subscription Tests
+# All gateway calls are mocked. No real payment/network calls.
+# ============================================================
+
+import base64
+import hashlib
+import hmac
+import json
+from datetime import timedelta
+from unittest.mock import patch
+
+from django.utils import timezone
+
+from .models import OrganizationSubscription, PlanPayment
+from . import plans
+
+
+class EsewaSubscriptionTests(TestCase):
+
+    def setUp(self):
+        self.manager, self.org = _make_org_with_manager(
+            username="esewa_manager",
+            email="esewa_manager@test.local",
+        )
+        self.payment = PlanPayment.objects.create(
+            organization=self.org,
+            initiated_by=self.manager,
+            plan=PlanPayment.Plan.PRO,
+            amount=Decimal("999.00"),
+            purchase_order_id="CS-TEST-ORDER-001",
+        )
+        self.secret = "8gBm/:&EnhH.1/q"
+
+    def make_response(self, **overrides):
+        data = {
+            "status": "COMPLETE",
+            "total_amount": "999.00",
+            "transaction_uuid": self.payment.purchase_order_id,
+            "product_code": "EPAYTEST",
+            "transaction_code": "TEST-TXN-001",
+            "signed_field_names": (
+                "status,total_amount,transaction_uuid,product_code"
+            ),
+        }
+        data.update(overrides)
+
+        message = ",".join(
+            f"{name}={data[name]}"
+            for name in data["signed_field_names"].split(",")
+        )
+        data["signature"] = base64.b64encode(
+            hmac.new(
+                self.secret.encode(),
+                message.encode(),
+                hashlib.sha256,
+            ).digest()
+        ).decode("ascii")
+
+        return base64.b64encode(
+            json.dumps(data).encode("utf-8")
+        ).decode("ascii")
+
+    @patch("payments.plans.settings.ESEWA_SECRET_KEY", "8gBm/:&EnhH.1/q")
+    @patch("payments.plans.settings.ESEWA_PRODUCT_CODE", "EPAYTEST")
+    @patch("payments.plans.settings.ESEWA_ENV", "uat")
+    def test_checkout_form_contains_valid_uat_fields(self):
+        result = plans.initiate_esewa_payment(
+            self.payment,
+            "http://localhost:8000/payments/plans/return/",
+            "http://localhost:8000/payments/plans/return/?result=failed",
+        )
+
+        self.assertEqual(
+            result["form_url"],
+            "https://rc-epay.esewa.com.np/api/epay/main/v2/form",
+        )
+        self.assertEqual(result["fields"]["amount"], "999.00")
+        self.assertEqual(result["fields"]["total_amount"], "999.00")
+        self.assertEqual(result["fields"]["product_code"], "EPAYTEST")
+        self.assertEqual(
+            result["fields"]["transaction_uuid"],
+            self.payment.purchase_order_id,
+        )
+        self.assertTrue(result["fields"]["signature"])
+        self.payment.refresh_from_db()
+        self.assertEqual(
+            self.payment.gateway_payment_id,
+            self.payment.purchase_order_id,
+        )
+
+    @patch("payments.plans.settings.ESEWA_SECRET_KEY", "8gBm/:&EnhH.1/q")
+    @patch("payments.plans.settings.ESEWA_PRODUCT_CODE", "EPAYTEST")
+    @patch("payments.plans.settings.ESEWA_ENV", "uat")
+    @patch("payments.plans.lookup_esewa_payment")
+    def test_valid_callback_and_gateway_status_are_accepted(self, mock_lookup):
+        mock_lookup.return_value = {
+            "status": "COMPLETE",
+            "total_amount": "999.00",
+            "transaction_uuid": self.payment.purchase_order_id,
+            "product_code": "EPAYTEST",
+            "ref_id": "ESW-TEST-REF",
+        }
+
+        result = plans.verify_esewa_payment(
+            self.payment,
+            self.make_response(),
+        )
+
+        self.assertEqual(result, "ESW-TEST-REF")
+        mock_lookup.assert_called_once_with(self.payment)
+
+    @patch("payments.plans.settings.ESEWA_SECRET_KEY", "8gBm/:&EnhH.1/q")
+    @patch("payments.plans.settings.ESEWA_PRODUCT_CODE", "EPAYTEST")
+    @patch("payments.plans.settings.ESEWA_ENV", "uat")
+    @patch("payments.plans.lookup_esewa_payment")
+    def test_tampered_signature_is_rejected(self, mock_lookup):
+        data = json.loads(
+            base64.b64decode(self.make_response()).decode("utf-8")
+        )
+        data["total_amount"] = "1.00"
+        encoded = base64.b64encode(
+            json.dumps(data).encode()
+        ).decode()
+
+        with self.assertRaises(plans.EsewaError):
+            plans.verify_esewa_payment(self.payment, encoded)
+
+        mock_lookup.assert_not_called()
+
+    @patch("payments.plans.settings.ESEWA_SECRET_KEY", "8gBm/:&EnhH.1/q")
+    @patch("payments.plans.settings.ESEWA_PRODUCT_CODE", "EPAYTEST")
+    @patch("payments.plans.settings.ESEWA_ENV", "uat")
+    @patch("payments.plans.lookup_esewa_payment")
+    def test_gateway_pending_status_is_rejected(self, mock_lookup):
+        mock_lookup.return_value = {
+            "status": "PENDING",
+            "total_amount": "999.00",
+            "transaction_uuid": self.payment.purchase_order_id,
+            "product_code": "EPAYTEST",
+        }
+
+        with self.assertRaises(plans.EsewaError):
+            plans.verify_esewa_payment(
+                self.payment,
+                self.make_response(),
+            )
+
+    @patch("payments.plans.settings.ESEWA_SECRET_KEY", "8gBm/:&EnhH.1/q")
+    @patch("payments.plans.settings.ESEWA_PRODUCT_CODE", "EPAYTEST")
+    @patch("payments.plans.settings.ESEWA_ENV", "uat")
+    @patch("payments.plans.lookup_esewa_payment")
+    def test_wrong_amount_is_rejected(self, mock_lookup):
+        with self.assertRaises(plans.EsewaError):
+            plans.verify_esewa_payment(
+                self.payment,
+                self.make_response(total_amount="1000.00"),
+            )
+
+        mock_lookup.assert_not_called()
+
+    @patch("payments.plans.settings.ESEWA_SECRET_KEY", "8gBm/:&EnhH.1/q")
+    @patch("payments.plans.settings.ESEWA_PRODUCT_CODE", "EPAYTEST")
+    @patch("payments.plans.settings.ESEWA_ENV", "uat")
+    @patch("payments.plans.lookup_esewa_payment")
+    def test_wrong_order_id_is_rejected(self, mock_lookup):
+        with self.assertRaises(plans.EsewaError):
+            plans.verify_esewa_payment(
+                self.payment,
+                self.make_response(transaction_uuid="CS-WRONG-ORDER"),
+            )
+
+        mock_lookup.assert_not_called()
+
+    @patch("payments.plans.settings.ESEWA_SECRET_KEY", "8gBm/:&EnhH.1/q")
+    @patch("payments.plans.settings.ESEWA_PRODUCT_CODE", "EPAYTEST")
+    @patch("payments.plans.settings.ESEWA_ENV", "uat")
+    @patch("payments.plans.lookup_esewa_payment")
+    def test_wrong_product_code_is_rejected(self, mock_lookup):
+        with self.assertRaises(plans.EsewaError):
+            plans.verify_esewa_payment(
+                self.payment,
+                self.make_response(product_code="WRONG"),
+            )
+
+        mock_lookup.assert_not_called()
+
+    def test_successful_confirmation_activates_pro_for_30_days(self):
+        result = plans.confirm_plan_payment(
+            self.payment,
+            "ESW-TEST-REF",
+        )
+
+        self.payment.refresh_from_db()
+        subscription = OrganizationSubscription.objects.get(
+            organization=self.org,
+        )
+
+        self.assertEqual(self.payment.status, PlanPayment.Status.SUCCESS)
+        self.assertEqual(self.payment.gateway_transaction_id, "ESW-TEST-REF")
+        self.assertIsNotNone(self.payment.paid_at)
+        self.assertEqual(subscription.plan, OrganizationSubscription.Plan.PRO)
+        self.assertGreater(
+            subscription.expires_at,
+            timezone.now() + timedelta(days=29),
+        )
+        self.assertLessEqual(
+            subscription.expires_at,
+            timezone.now() + timedelta(days=30, seconds=2),
+        )
+
+    def test_duplicate_confirmation_does_not_extend_subscription(self):
+        plans.confirm_plan_payment(self.payment, "ESW-TEST-REF")
+
+        subscription = OrganizationSubscription.objects.get(
+            organization=self.org,
+        )
+        original_expiry = subscription.expires_at
+
+        plans.confirm_plan_payment(self.payment, "ESW-TEST-REF")
+
+        subscription.refresh_from_db()
+        self.assertEqual(subscription.expires_at, original_expiry)
+
+    def test_business_confirmation_activates_business_plan(self):
+        self.payment.plan = PlanPayment.Plan.BUSINESS
+        self.payment.amount = Decimal("2499.00")
+        self.payment.save(update_fields=["plan", "amount"])
+
+        plans.confirm_plan_payment(self.payment, "ESW-BUSINESS-REF")
+
+        subscription = OrganizationSubscription.objects.get(
+            organization=self.org,
+        )
+        self.assertEqual(
+            subscription.plan,
+            OrganizationSubscription.Plan.BUSINESS,
+        )
+
+    def test_failed_payment_is_rejected_by_confirmation(self):
+        self.payment.status = PlanPayment.Status.FAILED
+        self.payment.save(update_fields=["status"])
+
+        with self.assertRaises(plans.EsewaError):
+            plans.confirm_plan_payment(
+                self.payment,
+                "ESW-FAILED-REF",
+            )
+
+        self.payment.refresh_from_db()
+        self.assertEqual(self.payment.status, PlanPayment.Status.FAILED)
+        self.assertEqual(self.payment.gateway_transaction_id, "")
+        self.assertIsNone(self.payment.paid_at)
+        self.assertFalse(
+            OrganizationSubscription.objects.filter(
+                organization=self.org,
+            ).exists()
+        )
+
+from unittest.mock import patch
+
+
+class EsewaSubscriptionViewTests(TestCase):
+
+    def setUp(self):
+        self.manager, self.org = _make_org_with_manager(
+            username="esewa_view_manager",
+            email="esewa_view_manager@test.local",
+        )
+        self.client_user = _make_client(
+            self.org,
+            username="esewa_view_client",
+            email="esewa_view_client@test.local",
+        )
+        self.checkout_url = reverse(
+            "payments:start_plan_checkout",
+            args=["PRO"],
+        )
+        self.return_url = reverse("payments:plan_payment_return")
+
+        self.payment = PlanPayment.objects.create(
+            organization=self.org,
+            initiated_by=self.manager,
+            plan=PlanPayment.Plan.PRO,
+            amount=Decimal("999.00"),
+            purchase_order_id="CS-VIEW-TEST-001",
+        )
+
+    def login_manager(self):
+        self.client.force_login(self.manager)
+
+    def test_manager_can_open_upgrade_page(self):
+        self.login_manager()
+
+        response = self.client.get(reverse("payments:upgrade"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "payments/upgrade.html")
+
+    def test_client_cannot_open_upgrade_page(self):
+        self.client.force_login(self.client_user)
+
+        response = self.client.get(reverse("payments:upgrade"))
+
+        self.assertEqual(response.status_code, 403)
+
+    @patch("payments.views.plans.esewa_is_configured", return_value=True)
+    @patch("payments.views.plans.initiate_esewa_payment")
+    def test_manager_can_start_pro_checkout(
+        self, mock_checkout, mock_configured
+    ):
+        self.login_manager()
+        mock_checkout.return_value = {
+            "form_url": "https://rc-epay.esewa.com.np/api/epay/main/v2/form",
+            "fields": {
+                "amount": "999.00",
+                "product_code": "EPAYTEST",
+            },
+        }
+
+        response = self.client.post(self.checkout_url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "payments/esewa_checkout.html")
+        self.assertEqual(PlanPayment.objects.count(), 2)
+
+        created_payment = PlanPayment.objects.exclude(
+            pk=self.payment.pk
+        ).get()
+
+        self.assertEqual(created_payment.plan, PlanPayment.Plan.PRO)
+        self.assertEqual(created_payment.status, PlanPayment.Status.INITIATED)
+        mock_checkout.assert_called_once()
+
+    def test_client_cannot_start_subscription_checkout(self):
+        self.client.force_login(self.client_user)
+
+        response = self.client.post(self.checkout_url)
+
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(PlanPayment.objects.count(), 1)
+
+    @patch("payments.views.plans.esewa_is_configured", return_value=False)
+    def test_checkout_is_blocked_when_esewa_is_not_configured(
+        self, mock_configured
+    ):
+        self.login_manager()
+
+        response = self.client.post(self.checkout_url)
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(PlanPayment.objects.count(), 1)
+
+    @patch("payments.views.plans.esewa_is_configured", return_value=True)
+    @patch(
+        "payments.views.plans.initiate_esewa_payment",
+        side_effect=plans.EsewaError("Test checkout failure"),
+    )
+    def test_checkout_failure_marks_payment_failed(
+        self, mock_checkout, mock_configured
+    ):
+        self.login_manager()
+
+        response = self.client.post(self.checkout_url)
+
+        self.assertEqual(response.status_code, 302)
+
+        failed_payment = PlanPayment.objects.exclude(
+            pk=self.payment.pk
+        ).get()
+
+        self.assertEqual(failed_payment.status, PlanPayment.Status.FAILED)
+        self.assertEqual(
+            failed_payment.failure_reason,
+            "Test checkout failure",
+        )
+
+    def test_cancelled_callback_does_not_activate_subscription(self):
+        response = self.client.get(
+            self.return_url,
+            {"result": "failed"},
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        self.payment.refresh_from_db()
+        self.assertEqual(
+            self.payment.status,
+            PlanPayment.Status.INITIATED,
+        )
+        self.assertFalse(
+            OrganizationSubscription.objects.filter(
+                organization=self.org,
+            ).exists()
+        )
+
+    def test_callback_without_data_does_not_activate_subscription(self):
+        response = self.client.get(self.return_url)
+
+        self.assertEqual(response.status_code, 302)
+
+        self.payment.refresh_from_db()
+        self.assertEqual(
+            self.payment.status,
+            PlanPayment.Status.INITIATED,
+        )
+        self.assertFalse(
+            OrganizationSubscription.objects.filter(
+                organization=self.org,
+            ).exists()
+        )
+
+    @patch("payments.views.plans.decode_esewa_response")
+    @patch("payments.views.plans.verify_esewa_payment")
+    def test_valid_callback_activates_subscription(
+        self, mock_verify, mock_decode
+    ):
+        mock_decode.return_value = {
+            "transaction_uuid": self.payment.purchase_order_id,
+        }
+        mock_verify.return_value = "ESW-VIEW-TEST-REF"
+
+        response = self.client.get(
+            self.return_url,
+            {"data": "mocked-esewa-response"},
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        self.payment.refresh_from_db()
+        subscription = OrganizationSubscription.objects.get(
+            organization=self.org,
+        )
+
+        self.assertEqual(
+            self.payment.status,
+            PlanPayment.Status.SUCCESS,
+        )
+        self.assertEqual(
+            self.payment.gateway_transaction_id,
+            "ESW-VIEW-TEST-REF",
+        )
+        self.assertEqual(
+            subscription.plan,
+            OrganizationSubscription.Plan.PRO,
+        )
+
+        mock_decode.assert_called_once()
+        mock_verify.assert_called_once()
+
+    @patch("payments.views.plans.decode_esewa_response")
+    @patch(
+        "payments.views.plans.verify_esewa_payment",
+        side_effect=plans.EsewaError("Invalid signature"),
+    )
+    def test_invalid_callback_does_not_activate_subscription(
+        self, mock_verify, mock_decode
+    ):
+        mock_decode.return_value = {
+            "transaction_uuid": self.payment.purchase_order_id,
+        }
+
+        response = self.client.get(
+            self.return_url,
+            {"data": "tampered-response"},
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        self.payment.refresh_from_db()
+        self.assertEqual(
+            self.payment.status,
+            PlanPayment.Status.INITIATED,
+        )
+        self.assertFalse(
+            OrganizationSubscription.objects.filter(
+                organization=self.org,
+            ).exists()
+        )
+
+    @patch("payments.views.plans.decode_esewa_response")
+    @patch("payments.views.plans.verify_esewa_payment")
+    def test_duplicate_callback_does_not_extend_subscription(
+        self, mock_verify, mock_decode
+    ):
+        mock_decode.return_value = {
+            "transaction_uuid": self.payment.purchase_order_id,
+        }
+        mock_verify.return_value = "ESW-VIEW-TEST-REF"
+
+        self.client.get(
+            self.return_url,
+            {"data": "mocked-esewa-response"},
+        )
+
+        subscription = OrganizationSubscription.objects.get(
+            organization=self.org,
+        )
+        original_expiry = subscription.expires_at
+
+        self.client.get(
+            self.return_url,
+            {"data": "mocked-esewa-response"},
+        )
+
+        subscription.refresh_from_db()
+        self.assertEqual(subscription.expires_at, original_expiry)

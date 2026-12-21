@@ -15,7 +15,7 @@ from django.utils import timezone as tz
 from django.views.decorators.http import require_http_methods
 
 from accounts.decorators import manager_required, staff_or_above
-from accounts.models import OrganizationMembership
+from accounts.models import Organization, OrganizationMembership
 from accounts.views import get_user_organization
 from .activity import (
     log_project_created,
@@ -225,6 +225,8 @@ def project_create(request):
         )
         return redirect(reverse("accounts:create_organization"))
 
+    from payments import plans
+
     if request.method == "POST":
         form = ProjectForm(request.POST)
         if form.is_valid():
@@ -243,9 +245,12 @@ def project_create(request):
 
             try:
                 with transaction.atomic():
+                    Organization.objects.select_for_update().get(pk=manager_org.pk)
 
                     # ── Resolve / create the client user ──────────────────
                     if client_mode == "create":
+                        if plans.limit_reached(manager_org, "clients"):
+                            raise plans.PlanLimitReached("clients")
                         client_user = User.objects.create_user(
                             username  = client_username,
                             email     = client_email,
@@ -262,6 +267,13 @@ def project_create(request):
                     # ── Ensure the client belongs to the manager's org ─────
                     # get_or_create is idempotent — safe to call even if the
                     # membership already exists from a previous project.
+                    membership_exists = OrganizationMembership.objects.filter(
+                        user=client_user,
+                        organization=manager_org,
+                    ).exists()
+                    if not membership_exists:
+                        if plans.limit_reached(manager_org, "clients"):
+                            raise plans.PlanLimitReached("clients")
                     OrganizationMembership.objects.get_or_create(
                         user         = client_user,
                         organization = manager_org,
@@ -285,6 +297,8 @@ def project_create(request):
                     #       defensive check avoids an IntegrityError).
                     # The amount is stored as Decimal to match the model field.
                     if project.budget and project.budget > 0 and project.client:
+                        if plans.limit_reached(manager_org, "invoices"):
+                            raise plans.PlanLimitReached("invoices")
                         from decimal import Decimal
                         from payments.models import PaymentRequest as _PaymentRequest
                         initial_amount = (project.budget * Decimal("0.20")).quantize(
@@ -358,6 +372,8 @@ def project_create(request):
 
                     transaction.on_commit(_send_email)
 
+            except plans.PlanLimitReached as exc:
+                return redirect(f"{reverse('payments:upgrade')}?feature={exc.quota}")
             except Exception as exc:
                 logger.error("project_create failed: %s", exc)
                 messages.error(

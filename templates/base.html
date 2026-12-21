@@ -46,13 +46,28 @@
         <!-- Brand / Logo -->
         <div class="p-5 border-b border-[#e8dccc]">
           <h1 class="text-xl font-semibold text-[#5a3e2b] tracking-wide flex items-center gap-2">
-            <i class="fas fa-layer-group text-[#b8895e]"></i>
-            ClientSpace
+            {% if branded_client_organization %}
+              {% if branded_client_organization.logo %}
+                <img src="{{ branded_client_organization.logo.url }}" alt="" class="h-7 w-7 rounded-lg object-cover">
+              {% else %}
+                <i class="fas fa-building text-[#b8895e]"></i>
+              {% endif %}
+              <span class="truncate">{{ branded_client_organization.name }}</span>
+            {% else %}
+              <i class="fas fa-layer-group text-[#b8895e]"></i>
+              ClientSpace
+            {% endif %}
           </h1>
           <p class="text-xs text-[#8b6f55] mt-1 flex items-center gap-1">
             {% if user.is_authenticated %}
               {% if user.is_client %}
-                <i class="fas fa-user text-[10px]"></i> CLIENT PORTAL
+                {% if white_label_enabled %}
+                  <i class="fas fa-user text-[10px]"></i> CLIENT PORTAL
+                {% elif branded_client_organization %}
+                  POWERED BY CLIENTSPACE
+                {% else %}
+                  <i class="fas fa-user text-[10px]"></i> CLIENT PORTAL
+                {% endif %}
               {% else %}
                 <i class="fas fa-users text-[10px]"></i> TEAM PLAN
               {% endif %}
@@ -136,13 +151,6 @@
             {% endif %}
 
               {% if user.is_authenticated and not user.is_client %}
-              <!-- Reports — MANAGER and STAFF only -->
-              <a href="#" data-nav="reports"
-                class="sidebar-link sidebar-hover flex items-center gap-3 px-4 py-2.5 rounded-lg text-[#6b4f3a] hover:text-[#4a3520] text-sm transition">
-                <i class="fas fa-chart-line w-5 text-center text-[#b8895e]"></i>
-                <span>Progress &amp; Reports</span>
-              </a>
-
               <!-- Settings — MANAGER and STAFF only -->
               <a href="{% url 'sett:settings' %}" data-nav="settings"
                 class="sidebar-link sidebar-hover flex items-center gap-3 px-4 py-2.5 rounded-lg text-[#6b4f3a] hover:text-[#4a3520] text-sm transition">
@@ -324,7 +332,16 @@
 
       <div class="p-5 border-b border-[#e8dccc] flex justify-between items-center">
         <h1 class="text-xl font-semibold text-[#5a3e2b] flex items-center gap-2">
-          <i class="fas fa-layer-group text-[#b8895e]"></i> ClientSpace
+          {% if branded_client_organization %}
+            {% if branded_client_organization.logo %}
+              <img src="{{ branded_client_organization.logo.url }}" alt="" class="h-7 w-7 rounded-lg object-cover">
+            {% else %}
+              <i class="fas fa-building text-[#b8895e]"></i>
+            {% endif %}
+            <span class="truncate">{{ branded_client_organization.name }}</span>
+          {% else %}
+            <i class="fas fa-layer-group text-[#b8895e]"></i> ClientSpace
+          {% endif %}
         </h1>
         <button onclick="closeSidebar()" class="text-[#5a3e2b] hover:text-[#b8895e] text-xl focus:outline-none">
           <i class="fas fa-times"></i>
@@ -393,12 +410,6 @@
           </a>
         {% endif %}
         {% if user.is_authenticated and not user.is_client %}
-          <a href="#" data-nav="reports"
-            class="sidebar-link sidebar-hover flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm transition">
-            <i class="fas fa-chart-line w-5 text-center text-[#b8895e]"></i>
-            <span>Progress &amp; Reports</span>
-          </a>
-
           <a href="#" data-nav="workspace"
             class="sidebar-link sidebar-hover flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm transition">
             <i class="fas fa-building w-5 text-center text-[#b8895e]"></i>

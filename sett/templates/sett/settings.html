@@ -1202,27 +1202,37 @@
                                     <label class="sett-label">
                                         <i class="fas fa-image"></i>
                                         Organization Logo
+                                        {% if not branding_enabled %}
+                                            <span class="ml-1 text-[10px] font-bold uppercase text-[#b8895e]">Pro</span>
+                                        {% endif %}
                                     </label>
 
-                                    <input
-                                        type="file"
-                                        name="logo"
-                                        id="organization-logo"
-                                        accept="image/*"
-                                        disabled
-                                        class="block w-full text-sm text-gray-600
-                                               file:mr-4 file:py-2 file:px-4
-                                               file:rounded-lg file:border-0
-                                               file:text-sm file:font-semibold
-                                               file:bg-[#fdf8f3] file:text-[#b8895e]
-                                               hover:file:bg-[#f9ede0]
-                                               file:transition file:cursor-pointer"
-                                    >
-
-                                    <p class="text-xs text-gray-400 mt-2 flex items-center gap-1.5">
-                                        <i class="fas fa-info-circle text-[10px]"></i>
-                                        PNG, JPG up to 2MB — circle preview
-                                    </p>
+                                    {% if branding_enabled %}
+                                        <input
+                                            type="file"
+                                            name="logo"
+                                            id="organization-logo"
+                                            accept="image/*"
+                                            disabled
+                                            class="block w-full text-sm text-gray-600
+                                                   file:mr-4 file:py-2 file:px-4
+                                                   file:rounded-lg file:border-0
+                                                   file:text-sm file:font-semibold
+                                                   file:bg-[#fdf8f3] file:text-[#b8895e]
+                                                   hover:file:bg-[#f9ede0]
+                                                   file:transition file:cursor-pointer"
+                                        >
+                                        <p class="text-xs text-gray-400 mt-2 flex items-center gap-1.5">
+                                            <i class="fas fa-info-circle text-[10px]"></i>
+                                            PNG, JPG up to 2MB — circle preview
+                                        </p>
+                                    {% else %}
+                                        <a href="{% url 'payments:upgrade' %}?feature=branding"
+                                           class="inline-flex items-center gap-2 rounded-lg border border-[#f0d9bd] bg-[#fdf8f3] px-3 py-2 text-xs font-semibold text-[#9a6f4a] hover:bg-[#f9ede0]">
+                                            <i class="fas fa-lock"></i>
+                                            Upgrade to unlock custom branding
+                                        </a>
+                                    {% endif %}
                                 </div>
 
                             </div>
@@ -1434,6 +1444,16 @@
             <div id="panel-portal" class="sett-panel" style="display:none;">
 
                 <h2 class="sett-panel-title">Client Portal Settings</h2>
+                {% if current_plan_key != "BUSINESS" %}
+                    <div class="mb-6 flex items-start gap-3 rounded-xl border border-[#f0d9bd] bg-[#fdf8f3] p-4">
+                        <i class="fas fa-lock mt-0.5 text-[#b8895e]"></i>
+                        <div class="flex-1">
+                            <p class="text-sm font-bold text-[#644832]">White-label portal is a Business feature</p>
+                            <p class="mt-1 text-xs text-[#8b6f55]">Upgrade to remove ClientSpace branding from your client-facing portal.</p>
+                        </div>
+                        <a href="{% url 'payments:upgrade' %}?feature=white_label" class="shrink-0 rounded-lg bg-[#d4a373] px-3 py-2 text-xs font-bold text-white hover:bg-[#b8895e]">Unlock</a>
+                    </div>
+                {% endif %}
 
                 <form onsubmit="event.preventDefault(); settToast('Portal settings saved!');">
 
@@ -1506,104 +1526,102 @@
             <div id="panel-billing" class="sett-panel" style="display:none;">
 
                 <h2 class="sett-panel-title">Billing &amp; Plan</h2>
+                <p class="text-sm text-gray-500 mb-6">
+                    Manage your workspace subscription and limits. Subscriptions are billed monthly in NPR.
+                </p>
 
-                <div class="flex items-center gap-3 p-4 bg-amber-50 border border-amber-200 rounded-xl mb-7">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24"
-                         fill="none" stroke="#d97706" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-                         class="flex-shrink-0">
-                        <circle cx="12" cy="12" r="10"/>
-                        <line x1="12" y1="8" x2="12" y2="12"/>
-                        <line x1="12" y1="16" x2="12.01" y2="16"/>
-                    </svg>
-                    <p class="text-sm text-amber-900 font-medium">
-                        You're using 5 clients on a Free plan (limit: 3). Upgrade to unlock unlimited clients.
-                    </p>
-                </div>
-
-                <div class="border-t border-gray-100">
-                    <div class="flex items-center justify-between py-4 border-b border-gray-100">
-                        <span class="text-sm text-gray-500">Current plan</span>
-                        <span class="text-sm font-bold text-gray-900">Free</span>
-                    </div>
-                    <div class="flex items-center justify-between py-4 border-b border-gray-100">
-                        <span class="text-sm text-gray-500">Clients</span>
-                        <span class="text-sm font-bold text-red-600">5 / 3 <span class="font-medium">(over limit)</span></span>
-                    </div>
-                    <div class="flex items-center justify-between py-4 border-b border-gray-100">
-                        <span class="text-sm text-gray-500">Team members</span>
-                        <span class="text-sm font-bold text-gray-900">2 / 2</span>
-                    </div>
-                    <div class="flex items-center justify-between py-4 border-b border-gray-100">
-                        <span class="text-sm text-gray-500">Invoices sent this month</span>
-                        <span class="text-sm font-bold text-gray-900">3 / 5</span>
+                <div class="rounded-2xl border border-[#f0d9bd] bg-gradient-to-r from-[#fdf8f3] to-white p-5 mb-6">
+                    <div class="flex flex-wrap items-start justify-between gap-4">
+                        <div>
+                            <p class="text-xs font-bold uppercase tracking-[0.16em] text-[#b8895e]">Current workspace plan</p>
+                            <h3 class="mt-1 text-2xl font-extrabold text-[#4a3520]">{{ current_plan.name }}</h3>
+                            {% if subscription.expires_at and current_plan_key != "STARTER" %}
+                                <p class="mt-1 text-xs text-gray-500">Renews/ends {{ subscription.expires_at|date:"M j, Y" }}. Renewals are manual.</p>
+                            {% elif current_plan_key == "STARTER" %}
+                                <p class="mt-1 text-xs text-gray-500">Free forever, with room to grow.</p>
+                            {% endif %}
+                        </div>
+                        <span class="rounded-full bg-white px-3 py-1.5 text-xs font-bold text-[#8b6f55] shadow-sm">
+                            <i class="fas fa-shield-alt mr-1 text-[#b8895e]"></i> Organization subscription
+                        </span>
                     </div>
                 </div>
 
-                <div class="flex flex-wrap gap-3 mt-7">
-                    <button class="btn-primary" onclick="settToast('Redirecting to upgrade…')">
-                        <i class="fas fa-rocket"></i>
-                        <span>Upgrade to Pro — NPR 999/mo</span>
-                    </button>
-                    <button class="btn-ghost" onclick="showAllPlans()">
-                        <i class="fas fa-list"></i>
-                        See all plans
-                    </button>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-8">
+                    <div class="rounded-xl border border-gray-100 bg-white p-4">
+                        <p class="text-xs text-gray-500">Clients</p>
+                        <p class="mt-1 text-lg font-bold text-gray-900">
+                            {{ usage.clients }} / {% if current_plan.client_limit %}{{ current_plan.client_limit }}{% else %}Unlimited{% endif %}
+                        </p>
+                    </div>
+                    <div class="rounded-xl border border-gray-100 bg-white p-4">
+                        <p class="text-xs text-gray-500">Team seats</p>
+                        <p class="mt-1 text-lg font-bold text-gray-900">
+                            {{ usage.seats }} / {% if current_plan.seat_limit %}{{ current_plan.seat_limit }}{% else %}Unlimited{% endif %}
+                        </p>
+                    </div>
+                    <div class="rounded-xl border border-gray-100 bg-white p-4">
+                        <p class="text-xs text-gray-500">Payment requests this month</p>
+                        <p class="mt-1 text-lg font-bold text-gray-900">
+                            {{ usage.invoices }} / {% if current_plan.invoice_limit %}{{ current_plan.invoice_limit }}{% else %}Unlimited{% endif %}
+                        </p>
+                    </div>
                 </div>
 
-                <div class="hidden mt-7 border border-gray-200 rounded-2xl overflow-hidden" id="all-plans-modal">
-                    <div class="grid grid-cols-1 md:grid-cols-3">
-
-                        <div class="p-6 border-r border-gray-200">
-                            <p class="text-sm font-bold text-gray-700 mb-1.5">Starter</p>
-                            <p class="text-2xl font-extrabold text-gray-900 mb-1">Free</p>
-                            <p class="text-xs text-gray-400 mb-4">Forever free</p>
-                            <ul class="text-xs text-gray-600 flex flex-col gap-2 mb-5">
-                                <li>✓ &nbsp;3 clients</li>
-                                <li>✓ &nbsp;1 seat</li>
-                                <li>✓ &nbsp;5 invoices/mo</li>
-                                <li class="text-gray-300">✗ &nbsp;Custom branding</li>
-                                <li class="text-gray-300">✗ &nbsp;Priority support</li>
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                    {% for plan in plan_cards %}
+                        <article class="relative flex flex-col rounded-2xl border {% if plan.current %}border-[#d4a373] bg-[#fdf8f3] shadow-md{% else %}border-gray-200 bg-white{% endif %} p-5">
+                            {% if plan.key == "PRO" %}
+                                <span class="absolute right-4 top-4 rounded-full bg-[#d4a373] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-white">Popular</span>
+                            {% endif %}
+                            <p class="text-sm font-bold text-[#8b6f55]">{{ plan.name }}</p>
+                            <p class="mt-2 text-2xl font-extrabold text-gray-900">
+                                {% if plan.price %}NPR {{ plan.price|floatformat:0 }}{% else %}Free{% endif %}
+                            </p>
+                            <p class="text-xs text-gray-400">{% if plan.price %}per month{% else %}forever{% endif %}</p>
+                            <ul class="my-5 flex-1 space-y-2 text-xs text-gray-600">
+                                {% for feature in plan.features %}
+                                    <li><i class="fas fa-check mr-2 text-[#b8895e]"></i>{{ feature }}</li>
+                                {% endfor %}
                             </ul>
-                            <button class="w-full px-4 py-2.5 text-sm font-semibold text-gray-700 bg-white border border-gray-300 rounded-lg opacity-60 cursor-default">
-                                Current plan
-                            </button>
-                        </div>
+                            {% if plan.current %}
+                                <button type="button" disabled class="w-full rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-500">Current plan</button>
+                            {% elif plan.available and can_manage_billing and khalti_configured %}
+                                <form method="post" action="{% url 'payments:start_khalti_plan_checkout' plan.key %}">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn-primary w-full justify-center">
+                                        <i class="fas fa-lock-open"></i> Upgrade with Khalti
+                                    </button>
+                                </form>
+                            {% elif plan.available and can_manage_billing %}
+                                <button type="button" disabled class="w-full rounded-lg bg-gray-200 px-4 py-2.5 text-sm font-semibold text-gray-500">Khalti sandbox setup required</button>
+                            {% elif not plan.available %}
+                                <button type="button" disabled class="w-full rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-500">Included in current plan</button>
+                            {% else %}
+                                <p class="rounded-lg bg-gray-50 px-3 py-2 text-center text-xs text-gray-500">Ask your workspace manager to upgrade.</p>
+                            {% endif %}
+                        </article>
+                    {% endfor %}
+                </div>
 
-                        <div class="p-6 border-r border-gray-200 bg-gradient-to-b from-[#fdf8f3] to-white relative">
-                            <span class="absolute top-4 right-4 bg-[#d4a373] text-white text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wide">
-                                Popular
-                            </span>
-                            <p class="text-sm font-bold text-[#b8895e] mb-1.5">Pro</p>
-                            <p class="text-2xl font-extrabold text-gray-900 mb-1">NPR 999</p>
-                            <p class="text-xs text-gray-400 mb-4">per month</p>
-                            <ul class="text-xs text-gray-600 flex flex-col gap-2 mb-5">
-                                <li>✓ &nbsp;Unlimited clients</li>
-                                <li>✓ &nbsp;5 seats</li>
-                                <li>✓ &nbsp;Unlimited invoices</li>
-                                <li>✓ &nbsp;Custom branding</li>
-                                <li>✓ &nbsp;Priority support</li>
-                            </ul>
-                            <button class="btn-primary w-full justify-center" onclick="settToast('Redirecting to checkout…')">
-                                Upgrade to Pro
-                            </button>
+                <div class="mt-6 rounded-xl border {% if khalti_configured %}border-emerald-200 bg-emerald-50{% else %}border-amber-200 bg-amber-50{% endif %} p-4">
+                    <div class="flex items-start gap-3">
+                        <i class="fas {% if khalti_configured %}fa-circle-check text-emerald-600{% else %}fa-triangle-exclamation text-amber-600{% endif %} mt-0.5"></i>
+                        <div>
+                            <p class="text-sm font-bold {% if khalti_configured %}text-emerald-900{% else %}text-amber-900{% endif %}">
+                                Khalti {% if khalti_configured %}{{ khalti_environment }} checkout configured{% else %}sandbox setup checklist{% endif %}
+                            </p>
+                            {% if khalti_configured %}
+                                <p class="mt-1 text-xs text-emerald-800">The transaction is looked up with Khalti before a plan is activated.</p>
+                            {% else %}
+                                <ul class="mt-2 space-y-1 text-xs text-amber-900">
+                                    <li>1. Create a sandbox merchant at <a class="underline" href="https://test-admin.khalti.com/#/join/merchant" target="_blank" rel="noopener noreferrer">Khalti’s test portal</a> and copy its secret key locally.</li>
+                                    <li>2. Set KHALTI_ENV=sandbox and KHALTI_SECRET_KEY in .env. Never use a production key for testing.</li>
+                                    <li>3. Set SITE_URL to this app's address, run migrations, and restart the server.</li>
+                                    <li>4. Use Khalti's sandbox ID, MPIN, and OTP from the <a class="underline" href="https://docs.khalti.com/khalti-epayment/" target="_blank" rel="noopener noreferrer">official docs</a>.</li>
+                                </ul>
+                            {% endif %}
                         </div>
-
-                        <div class="p-6">
-                            <p class="text-sm font-bold text-gray-700 mb-1.5">Business</p>
-                            <p class="text-2xl font-extrabold text-gray-900 mb-1">NPR 2,499</p>
-                            <p class="text-xs text-gray-400 mb-4">per month</p>
-                            <ul class="text-xs text-gray-600 flex flex-col gap-2 mb-5">
-                                <li>✓ &nbsp;Unlimited clients</li>
-                                <li>✓ &nbsp;20 seats</li>
-                                <li>✓ &nbsp;Unlimited invoices</li>
-                                <li>✓ &nbsp;White-label portal</li>
-                                <li>✓ &nbsp;Dedicated support</li>
-                            </ul>
-                            <button class="btn-ghost w-full justify-center" onclick="settToast('Contact sales for Business plan.')">
-                                Contact Sales
-                            </button>
-                        </div>
-
                     </div>
                 </div>
 

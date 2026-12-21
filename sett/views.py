@@ -1,7 +1,9 @@
 from django.contrib import messages
 from django.contrib.auth import update_session_auth_hash, get_user_model
+from django.conf import settings as django_settings
 from django.http import JsonResponse
 from django.shortcuts import render, redirect
+from django.urls import reverse
 
 from accounts.decorators import staff_or_above
 from accounts.models import OrganizationMembership
@@ -261,6 +263,13 @@ def settings_page(request):
                     "sett:settings"
                 )
 
+            if request.FILES.get("logo"):
+                from payments.plans import has_plan_feature
+
+                if not has_plan_feature(organization, "branding"):
+                    messages.error(request, "Custom organization branding requires a paid plan.")
+                    return redirect(f"{reverse('payments:upgrade')}?feature=branding")
+
             # ----------------------------------------------
             # Organization name
             # ----------------------------------------------
@@ -438,6 +447,18 @@ def settings_page(request):
 
     from notifications.models import NotificationSetting
     notification_settings, _ = NotificationSetting.objects.get_or_create(user=user)
+    billing_context = {}
+    branding_enabled = False
+    if organization:
+        from payments import plans
+
+        billing_context = plans.get_plan_context(organization)
+        billing_context.update({
+            "khalti_configured": plans.khalti_is_configured(),
+            "khalti_environment": django_settings.KHALTI_ENV,
+            "can_manage_billing": user.role == User.Role.MANAGER,
+        })
+        branding_enabled = plans.has_plan_feature(organization, "branding")
 
     return render(
         request,
@@ -447,6 +468,8 @@ def settings_page(request):
             "organization": organization,
             "notification_settings": notification_settings,
             "workspace": workspace,
+            "branding_enabled": branding_enabled,
+            **billing_context,
         }
     )
 
@@ -499,4 +522,4 @@ def toggle_notification_setting_ajax(request):
         "enabled": enabled,
         "unread_count": unread_count,
         "message": f"Notification preference saved.",
-    })
+    })
